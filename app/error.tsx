@@ -15,7 +15,6 @@ export default function AppError({
 }) {
   useEffect(() => {
     // Registro mínimo en consola para diagnóstico local.
-    // eslint-disable-next-line no-console
     console.error("AppError:", error);
   }, [error]);
 
