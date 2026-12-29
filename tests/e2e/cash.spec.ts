@@ -39,6 +39,23 @@ async function abrirORefrescarVistaDelDia(page: Page) {
   await page.getByRole("button", { name: "Actualizar", exact: true }).click();
 }
 
+/**
+ * Conteo del diálogo de cierre: 2 billetes de $100.000 en efectivo (la misma
+ * base con la que se abre) y 0 en cada medio con total declarado. Espera a que
+ * carguen las denominaciones antes de escribir: si no, el primer
+ * `placeholder="0"` disponible puede ser el total declarado de otro método y
+ * el efectivo queda sin conteo ("Falta el conteo de Efectivo.").
+ */
+async function llenarConteoDeCierre(page: Page) {
+  await expect(page.getByText("billete $ 100.000").first()).toBeVisible({ timeout: 15_000 });
+  await page.getByText("billete $ 100.000").first().fill("2");
+  const declarados = page.getByLabel(/total declarado/i);
+  const total = await declarados.count();
+  for (let i = 0; i < total; i += 1) {
+    await declarados.nth(i).fill("0");
+  }
+}
+
 test.skip(process.env.E2E_BACKEND !== "test", "requiere backend de pruebas");
 
 test.use({ storageState: "./tests/e2e/.auth/user.json" });
@@ -53,7 +70,7 @@ test("caja abre y cierra un turno @changed", async ({ page }) => {
   if (!hasOpenShift) {
     await page.getByRole("button", { name: "Cerrar turno", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Cerrar turno" })).toBeVisible({ timeout: 10_000 });
-    await page.getByPlaceholder("0").first().fill("2");
+    await llenarConteoDeCierre(page);
     await page.getByRole("button", { name: "Continuar" }).click();
     await page.getByRole("button", { name: "Sí, cerrar turno" }).click();
     await expect(avisos(page).getByText(/turno cerrado|cierre con diferencias/i).first()).toBeVisible({
@@ -73,8 +90,7 @@ test("caja abre y cierra un turno @changed", async ({ page }) => {
 
   // Cierre con el mismo conteo: cuadra por construcción.
   await page.getByRole("button", { name: "Cerrar turno", exact: true }).click();
-  await expect(page.getByText("billete $ 100.000").first()).toBeVisible({ timeout: 15_000 });
-  await page.getByPlaceholder("0").first().fill("2");
+  await llenarConteoDeCierre(page);
   await page.getByRole("button", { name: "Continuar" }).click();
   await page.getByRole("button", { name: "Sí, cerrar turno" }).click();
   await expect(avisos(page).getByText(/turno cerrado|cierre con diferencias/i).first()).toBeVisible({
@@ -102,8 +118,7 @@ test("caja abre y cierra un turno @changed", async ({ page }) => {
   // Cierre con el mismo conteo: cuadra por construcción.
   await page.getByRole("button", { name: "Cerrar turno", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Cerrar turno" })).toBeVisible();
-  await expect(page.getByText("billete $ 100.000").first()).toBeVisible({ timeout: 15_000 });
-  await page.getByPlaceholder("0").first().fill("2");
+  await llenarConteoDeCierre(page);
   await page.getByRole("button", { name: "Continuar" }).click();
   await page.getByRole("button", { name: "Sí, cerrar turno" }).click();
   await expect(avisos(page).getByText(/turno cerrado|cierre con diferencias/i).first()).toBeVisible({
