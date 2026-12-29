@@ -30,6 +30,7 @@ import type {
   PayrollExtraRow,
   PayrollItemPaymentDetail,
   PayrollPeriodCorrectionResult,
+  PayrollPeriodList,
   PayrollPeriodRow,
   PayrollPeriodSummary,
   PayrollSettlementSources,
@@ -446,6 +447,8 @@ function indexPeriodTotals(rows: readonly PayrollPeriodSummary[]): Record<string
 interface PayrollClientProps {
   initialEmployees: EmployeeRow[];
   initialPeriods: PayrollPeriodRow[];
+  /** S4: primera página acotada y total exacto leídos por el SSR. */
+  initialPeriodPage: PayrollPeriodList;
   /**
    * PA3: totales por período (neto, pagado, saldo y cuántos empleados liquidó).
    * Agregan plata de TODA la planta, así que llegan vacíos para el empleado.
@@ -1196,10 +1199,11 @@ export function PayrollClient(props: PayrollClientProps) {
    * `periods` above stays the exhaustive domain read that cadence, overlap and
    * pending-cycle rules need; it is never sliced for display.
    */
-  const [periodTable, setPeriodTable] = useState<{ rows: PayrollPeriodRow[]; total: number } | null>(null);
+  const [periodTable, setPeriodTable] = useState<PayrollPeriodList | null>(props.initialPeriodPage);
   const [periodTableBusy, setPeriodTableBusy] = useState(false);
   const [periodTableVersion, setPeriodTableVersion] = useState(0);
   const periodTableRequestRef = useRef(0);
+  const initialTablePageRef = useRef(true);
   const [selectedId, setSelectedId] = useState<string | null>(props.initialPeriods[0]?.id ?? null);
   const [detail, setDetail] = useState<PeriodDetail | null>(null);
   const [detailTargetId, setDetailTargetId] = useState<string | null>(null);
@@ -2506,8 +2510,21 @@ export function PayrollClient(props: PayrollClientProps) {
   const tablePeriodTotal = periodTable?.total ?? 0;
 
   // Debounced so typing does not fire one request per key; filters and page
-  // changes reuse the same path.
+  // changes reuse the same path. The SSR page already delivered the unfiltered
+  // first page; only re-read on mount when the derived query differs from it.
   useEffect(() => {
+    if (
+      initialTablePageRef.current &&
+      periodPage === 0 &&
+      statusFilter === "todos" &&
+      periodCadenceParam === "todas" &&
+      periodMonth === "" &&
+      periodQuery === ""
+    ) {
+      initialTablePageRef.current = false;
+      return;
+    }
+    initialTablePageRef.current = false;
     const timer = setTimeout(() => void loadPeriodTable(periodPage), periodQuery === "" ? 0 : 250);
     return () => clearTimeout(timer);
   }, [periodPage, statusFilter, periodCadenceParam, periodMonth, periodQuery, periodTableVersion]);
