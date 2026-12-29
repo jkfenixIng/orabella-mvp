@@ -9,7 +9,7 @@ import {
   getPayrollCadenceAnchors,
   getPayrollStartDate,
   listPayrollOverview,
-  listPeriods,
+  listPayrollPeriods,
 } from "@/src/features/payroll/service";
 import { PayrollClient } from "./payroll-client";
 
@@ -62,7 +62,7 @@ export default async function PayrollPage() {
   // que SOLO el admin lo recibe. Al empleado se le manda únicamente su propia
   // fila: pasarle la planta entera sería exponerle documentos, teléfonos y
   // sueldos ajenos.
-  const [employees, methods, overview, cadenceAnchors, historyFloor] = await Promise.all([
+  const [employees, methods, overview, cadenceAnchors, historyFloor, initialPeriodPage] = await Promise.all([
     listAllEmployees(),
     listPaymentMethods(),
     canAdmin ? listPayrollOverview() : null,
@@ -78,11 +78,15 @@ export default async function PayrollPage() {
     // cliente no lo re-deriva: con facturas y sin períodos, su propia derivación
     // ofrecía ciclos que la facturación ya desmentía.
     canAdmin ? getPayrollStartDate() : null,
+    // S4: la tabla de períodos es una página del servidor. La primera página se
+    // lee acotada (y con su total exacto) en vez de traer todos los períodos.
+    listPayrollPeriods({ page: 0 }),
   ]);
 
-  // El admin ya tiene los períodos dentro del resumen: se usan esos y la lectura
-  // no se repite. El empleado lee la lista pelada, como antes.
-  const periods = overview ? overview.summaries.map((row) => row.period) : await listPeriods();
+  // El admin ya tiene los períodos dentro del resumen para las reglas de la
+  // pantalla (cadencia, solape, pendientes): se usan esos y la lectura no se
+  // repite. El empleado recibe la primera página acotada.
+  const periods = overview ? overview.summaries.map((row) => row.period) : initialPeriodPage.rows;
   const visibleEmployees = canAdmin
     ? employees
     : employees.filter((row) => row.user_id === session.user.id);
@@ -96,6 +100,7 @@ export default async function PayrollPage() {
       <PayrollClient
         initialEmployees={visibleEmployees}
         initialPeriods={periods}
+        initialPeriodPage={initialPeriodPage}
         initialSummaries={overview?.summaries ?? []}
         initialCadenceAnchors={cadenceAnchors ?? {}}
         initialHistoryFloor={historyFloor}

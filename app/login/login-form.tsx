@@ -162,10 +162,11 @@ export function LoginForm({ next }: { next?: string }) {
           Su clave inicial es su número de documento. Debe cambiarla antes de continuar.
         </p>
         <form onSubmit={handleForceChange} className="mt-3 flex flex-col gap-3">
-          <label className="flex flex-col gap-1 text-sm">
-            Nueva clave (8+ caracteres, letra y número)
+          <div className="flex flex-col gap-1 text-sm">
+            <label htmlFor="login-nueva">Nueva clave (8+ caracteres, letra y número)</label>
             <div className="relative">
               <input
+                id="login-nueva"
                 type={showNueva ? "text" : "password"}
                 value={nueva}
                 onChange={(event) => setNueva(event.target.value)}
@@ -174,7 +175,7 @@ export function LoginForm({ next }: { next?: string }) {
               />
               {passwordToggle(showNueva, setShowNueva)}
             </div>
-          </label>
+          </div>
           {nuevaFeed ? (
             // ESTADO DERIVADO EN VIVO: se calcula de `nueva` mientras se
             // escribe, no es el desenlace de una acción enviada. Es una PISTA
@@ -200,10 +201,11 @@ export function LoginForm({ next }: { next?: string }) {
               {nuevaFeed}
             </Alert>
           ) : null}
-          <label className="flex flex-col gap-1 text-sm">
-            Confirmar nueva clave
+          <div className="flex flex-col gap-1 text-sm">
+            <label htmlFor="login-confirmar">Confirmar nueva clave</label>
             <div className="relative">
               <input
+                id="login-confirmar"
                 type={showConfirmar ? "text" : "password"}
                 value={confirmar}
                 onChange={(event) => setConfirmar(event.target.value)}
@@ -212,7 +214,7 @@ export function LoginForm({ next }: { next?: string }) {
               />
               {passwordToggle(showConfirmar, setShowConfirmar)}
             </div>
-          </label>
+          </div>
           {error ? (
             // ESTADO CONFIRMADO, no derivado en vivo: el desajuste de la
             // confirmación se detecta al enviar el formulario, no mientras se
@@ -247,10 +249,11 @@ export function LoginForm({ next }: { next?: string }) {
           className={inputClass}
         />
       </label>
-      <label className="flex flex-col gap-1 text-sm">
-        Clave
+      <div className="flex flex-col gap-1 text-sm">
+        <label htmlFor="login-password">Clave</label>
         <div className="relative">
           <input
+            id="login-password"
             type={showPassword ? "text" : "password"}
             value={password}
             onChange={(event) => setPassword(event.target.value)}
@@ -260,7 +263,7 @@ export function LoginForm({ next }: { next?: string }) {
           />
           {passwordToggle(showPassword, setShowPassword)}
         </div>
-      </label>
+      </div>
       {error ? (
         // Mismo caso que el error del cambio forzado: la credencial rechazada
         // es el desenlace de una acción ENVIADA (el navegador ya frena el envío

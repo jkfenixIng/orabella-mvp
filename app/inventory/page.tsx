@@ -41,7 +41,7 @@ export default async function InventoryPage() {
   const canAdmin = session.roles.includes("admin");
 
   return (
-    <PageContainer>
+    <PageContainer size="wide">
       <PageHeader
         title="Inventario"
         description="Productos, stock, kardex y alertas de mínimo de su sede."

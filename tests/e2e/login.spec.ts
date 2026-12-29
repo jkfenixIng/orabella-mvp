@@ -4,7 +4,9 @@ import { expect, test } from "@playwright/test";
 test("login exige documento y clave antes de enviar @full", async ({ page }) => {
   await page.goto("/login");
   const documento = page.getByLabel(/documento/i);
-  const clave = page.getByLabel(/clave/i);
+  // Nombre exacto: el botón de visibilidad se llama "Mostrar clave" y también
+  // coincide con /clave/i, lo que vuelve ambiguo el localizador.
+  const clave = page.getByLabel("Clave", { exact: true });
   await expect(documento).toHaveAttribute("required", "");
   await expect(clave).toHaveAttribute("required", "");
   await page.getByRole("button", { name: /ingresar/i }).click();

@@ -15682,3 +15682,46 @@ describe("payroll: el piso por evidencia — la primera factura (función pura)"
   });
 });
 
+/* ==========================================================================
+   S7: la página SSR de la tabla de períodos no se pierde bajo StrictMode.
+
+   React StrictMode invoca el efecto de montaje dos veces con el MISMO ref.
+   Si la primera invocación marca el ref como consumido y sale, la segunda
+   programa `loadPeriodTable(0)`: se descarta la página que entregó el SSR y
+   se dispara una lectura redundante. El ref solo puede consumirse cuando una
+   recarga REAL va a dispararse (dentro del temporizador), para que las dos
+   invocaciones del montaje inicial salgan por el mismo camino.
+
+   El arnés de este repo renderiza con `renderToStaticMarkup` (sin efectos ni
+   DOM); no hay jsdom ni testing-library, así que la guarda es de fuente,
+   igual que el resto de `payroll-client`.
+   ========================================================================== */
+describe("payroll-client: StrictMode no consume la página SSR en el primer montaje (S7, guarda de fuente)", () => {
+  const source = readFileSync(join(process.cwd(), "app", "payroll", "payroll-client.tsx"), "utf8");
+
+  it("el ref de la página SSR se limpia solo cuando la recarga se programa, no en el cuerpo del efecto", () => {
+    const refAt = source.indexOf("const initialTablePageRef = useRef(true);");
+    const debouncedAt = source.indexOf("Debounced so typing does not fire", refAt);
+    const effectAt = source.indexOf("useEffect(() => {", debouncedAt);
+    expect(refAt).toBeGreaterThan(-1);
+    expect(debouncedAt).toBeGreaterThan(refAt);
+    expect(effectAt).toBeGreaterThan(debouncedAt);
+    const effectEnd = source.indexOf("function emptyPeriodListText", effectAt);
+    expect(effectEnd).toBeGreaterThan(effectAt);
+    const effect = source.slice(effectAt, effectEnd);
+    const timerAt = effect.indexOf("setTimeout(");
+    expect(timerAt).toBeGreaterThan(-1);
+
+    const beforeTimer = effect.slice(0, timerAt);
+    // La salida del montaje inicial (vista por defecto) NO consume el ref: si
+    // lo hiciera, la segunda invocación de StrictMode cargaría la página 0.
+    expect(beforeTimer).toContain("initialTablePageRef.current");
+    expect(beforeTimer).not.toContain("initialTablePageRef.current = false");
+    expect(beforeTimer).toContain("return;");
+    // La recarga real (filtros, página o versión distintos) sí lo consume.
+    expect(effect.slice(timerAt)).toContain("initialTablePageRef.current = false");
+    // Y la vista inicial incluye la versión de la tabla: un refresco la recarga.
+    expect(beforeTimer).toContain("periodTableVersion === 0");
+  });
+});
+

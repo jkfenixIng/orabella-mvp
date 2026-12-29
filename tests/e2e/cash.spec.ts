@@ -24,6 +24,38 @@ function avisos(page: Page) {
   return page.getByRole("region", { name: /notifications/i });
 }
 
+/**
+ * La vista del día, una vez abierta, se queda montada y su botón pasa de
+ * "Mostrar vista del día" a "Actualizar" (app/cash/cash-client.tsx). Abre la
+ * vista si aún no está y, si ya está, la refresca: pulsar el botón inicial
+ * cuando ya no existe nunca resolvería.
+ */
+async function abrirORefrescarVistaDelDia(page: Page) {
+  const mostrar = page.getByRole("button", { name: "Mostrar vista del día" });
+  if (await mostrar.isVisible().catch(() => false)) {
+    await mostrar.click();
+    return;
+  }
+  await page.getByRole("button", { name: "Actualizar", exact: true }).click();
+}
+
+/**
+ * Conteo del diálogo de cierre: 2 billetes de $100.000 en efectivo (la misma
+ * base con la que se abre) y 0 en cada medio con total declarado. Espera a que
+ * carguen las denominaciones antes de escribir: si no, el primer
+ * `placeholder="0"` disponible puede ser el total declarado de otro método y
+ * el efectivo queda sin conteo ("Falta el conteo de Efectivo.").
+ */
+async function llenarConteoDeCierre(page: Page) {
+  await expect(page.getByText("billete $ 100.000").first()).toBeVisible({ timeout: 15_000 });
+  await page.getByText("billete $ 100.000").first().fill("2");
+  const declarados = page.getByLabel(/total declarado/i);
+  const total = await declarados.count();
+  for (let i = 0; i < total; i += 1) {
+    await declarados.nth(i).fill("0");
+  }
+}
+
 test.skip(process.env.E2E_BACKEND !== "test", "requiere backend de pruebas");
 
 test.use({ storageState: "./tests/e2e/.auth/user.json" });
@@ -38,7 +70,7 @@ test("caja abre y cierra un turno @changed", async ({ page }) => {
   if (!hasOpenShift) {
     await page.getByRole("button", { name: "Cerrar turno", exact: true }).click();
     await expect(page.getByRole("heading", { name: "Cerrar turno" })).toBeVisible({ timeout: 10_000 });
-    await page.getByPlaceholder("0").first().fill("2");
+    await llenarConteoDeCierre(page);
     await page.getByRole("button", { name: "Continuar" }).click();
     await page.getByRole("button", { name: "Sí, cerrar turno" }).click();
     await expect(avisos(page).getByText(/turno cerrado|cierre con diferencias/i).first()).toBeVisible({
@@ -58,8 +90,7 @@ test("caja abre y cierra un turno @changed", async ({ page }) => {
 
   // Cierre con el mismo conteo: cuadra por construcción.
   await page.getByRole("button", { name: "Cerrar turno", exact: true }).click();
-  await expect(page.getByText("billete $ 100.000").first()).toBeVisible({ timeout: 15_000 });
-  await page.getByPlaceholder("0").first().fill("2");
+  await llenarConteoDeCierre(page);
   await page.getByRole("button", { name: "Continuar" }).click();
   await page.getByRole("button", { name: "Sí, cerrar turno" }).click();
   await expect(avisos(page).getByText(/turno cerrado|cierre con diferencias/i).first()).toBeVisible({
@@ -68,7 +99,7 @@ test("caja abre y cierra un turno @changed", async ({ page }) => {
   await expect(page.getByText("No hay un turno abierto.")).toBeVisible({ timeout: 10_000 });
 
   // Vista del día: el turno de hoy aparece.
-  await page.getByRole("button", { name: "Mostrar vista del día" }).click();
+  await abrirORefrescarVistaDelDia(page);
   await expect(page.getByText("Sin turnos este día.")).toBeHidden({ timeout: 30_000 });
 
   // Apertura con conteo conocido: 2 billetes de $100.000 (base $200.000).
@@ -87,8 +118,7 @@ test("caja abre y cierra un turno @changed", async ({ page }) => {
   // Cierre con el mismo conteo: cuadra por construcción.
   await page.getByRole("button", { name: "Cerrar turno", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Cerrar turno" })).toBeVisible();
-  await expect(page.getByText("billete $ 100.000").first()).toBeVisible({ timeout: 15_000 });
-  await page.getByPlaceholder("0").first().fill("2");
+  await llenarConteoDeCierre(page);
   await page.getByRole("button", { name: "Continuar" }).click();
   await page.getByRole("button", { name: "Sí, cerrar turno" }).click();
   await expect(avisos(page).getByText(/turno cerrado|cierre con diferencias/i).first()).toBeVisible({
@@ -96,7 +126,7 @@ test("caja abre y cierra un turno @changed", async ({ page }) => {
   });
   await expect(page.getByText("No hay un turno abierto.")).toBeVisible();
 
-  // Vista del día: el turno de hoy aparece.
-  await page.getByRole("button", { name: "Mostrar vista del día" }).click();
+  // Vista del día: el turno de hoy aparece (aquí ya está montada: se refresca).
+  await abrirORefrescarVistaDelDia(page);
   await expect(page.getByText("Sin turnos este día.")).toBeHidden({ timeout: 30_000 });
 });

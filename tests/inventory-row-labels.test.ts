@@ -58,14 +58,16 @@ import * as uiStyles from "@/src/shared/lib/ui-styles";
 
 const CLIENT_PATH = join(process.cwd(), "app", "inventory", "inventory-client.tsx");
 const CLIENT = readFileSync(CLIENT_PATH, "utf8");
+const PAGE_PATH = join(process.cwd(), "app", "inventory", "page.tsx");
+const PAGE = readFileSync(PAGE_PATH, "utf8");
 
 /** La escala de las nueve columnas de productos, en orden de columna. */
 const PRODUCTOS_ESCALA =
-  "grid-cols-[minmax(0,0.85fr)_minmax(0,1.3fr)_minmax(0,0.35fr)_minmax(0,0.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.05fr)_minmax(0,0.85fr)_minmax(5.75rem,1.2fr)]";
+  "grid-cols-[minmax(2.5rem,0.85fr)_minmax(4.5rem,1.3fr)_minmax(3.25rem,0.35fr)_minmax(3.75rem,0.4fr)_minmax(3.5rem,1fr)_minmax(3.5rem,1fr)_minmax(4.75rem,1.05fr)_minmax(3.75rem,0.85fr)_minmax(5.5rem,1.2fr)]";
 
 /** La escala de las cinco columnas del kardex, en orden de columna. */
 const KARDEX_ESCALA =
-  "grid-cols-[minmax(8.5rem,1.3fr)_minmax(0,0.6fr)_minmax(0,0.5fr)_minmax(0,1.5fr)_minmax(0,0.9fr)]";
+  "grid-cols-[minmax(8.5rem,1.3fr)_minmax(3.5rem,0.6fr)_minmax(4.5rem,0.5fr)_minmax(4rem,1.5fr)_minmax(3.75rem,0.9fr)]";
 
 /* --------------------------------------------------------------------------
    Los anclajes: las DOS listas del archivo, en orden de aparición.
@@ -91,6 +93,8 @@ interface Ancla {
 interface Lista {
   nombre: string;
   escala: string;
+  /** El nombre de la constante que comparte encabezado y fila. */
+  constante: string;
   /** Las palabras del encabezado, en orden de COLUMNA. */
   palabras: string[];
   /**
@@ -108,6 +112,7 @@ const LISTAS: Lista[] = [
   {
     nombre: "productos",
     escala: PRODUCTOS_ESCALA,
+    constante: "PRODUCT_GRID_COLUMNS",
     palabras: ["SKU", "Nombre", "Stock", "Mínimo", "Costo", "Venta", "Comisión", "Estado", "Acciones"],
     // Nombre+SKU · Stock+Mínimo · Venta+Costo · Comisión+Estado · Acciones.
     orden: [2, 1, 3, 4, 6, 5, 7, 8, 9],
@@ -117,6 +122,7 @@ const LISTAS: Lista[] = [
   {
     nombre: "kardex",
     escala: KARDEX_ESCALA,
+    constante: "KARDEX_GRID_COLUMNS",
     palabras: ["Fecha", "Tipo", "Cantidad", "Motivo", "Quién"],
     // Fecha · Tipo+Cantidad · Quién · Motivo.
     orden: [1, 2, 3, 5, 4],
@@ -279,6 +285,13 @@ const TOKENS: Record<string, string> = Object.fromEntries(
   ),
 );
 
+/** Las constantes de clase locales del cliente (la escala compartida). */
+const LOCAL_TOKENS: Record<string, string> = Object.fromEntries(
+  [...CLIENT.matchAll(/const\s+([A-Z][A-Z0-9_]*)\s*=\s*\n?\s*"([^"]*)";/g)].map(
+    ([, name, value]) => [name, value],
+  ),
+);
+
 /** Los argumentos de nivel superior de un `cn(...)`, sin partir cadenas. */
 function argumentosDeCn(cuerpo: string): string[] {
   const args: string[] = [];
@@ -307,7 +320,7 @@ function resolverClase(atributos: string): string {
   const piezas = argumentosDeCn(llamada[1]).map((arg) => {
     const cadena = /^"([\s\S]*)"$/.exec(arg);
     if (cadena !== null) return cadena[1];
-    const token = TOKENS[arg];
+    const token = TOKENS[arg] ?? LOCAL_TOKENS[arg];
     if (token === undefined) {
       throw new Error(`la guarda no sabe resolver el token \`${arg}\` de un cn()`);
     }
@@ -316,14 +329,11 @@ function resolverClase(atributos: string): string {
   return cn(...piezas);
 }
 
-/** La clase efectiva del encabezado: el `div` marcado `aria-hidden`. */
+/** La clase efectiva del encabezado: el `div` cuyo `className` sale de un `cn(...)`. */
 function claseDelEncabezado(region: string): string {
-  const marca = region.indexOf('aria-hidden="true"');
-  if (marca < 0) throw new Error("el encabezado no se marca `aria-hidden`");
-  const cierre = region.indexOf(">", marca);
-  const clase = /className=("[^"]*"|\{[^)]*\})/.exec(region.slice(marca, cierre));
-  if (clase === null) throw new Error("el encabezado no declara `className`");
-  return resolverClase(`className=${clase[1]}`);
+  const llamada = /className=\{cn\(([^)]*)\)\}/.exec(region);
+  if (llamada === null) throw new Error("el encabezado no declara `className`");
+  return resolverClase(`className={cn(${llamada[1]})}`);
 }
 
 /** Las palabras del encabezado, en orden de columna. */
@@ -762,11 +772,13 @@ describe("inventario: las dos listas se leen del archivo real", () => {
       expect(encabezado, `${def.nombre}: el encabezado se abre en grilla arriba de \`sm\``).toContain(
         "sm:grid",
       );
-      expect(fila, `${def.nombre}: la fila se abre en grilla arriba de \`sm\``).toContain(
-        "sm:grid-cols-[",
+      expect(encabezado, `${def.nombre}: el encabezado usa la escala compartida`).toContain(
+        def.constante,
       );
-      expect(encabezado, `${def.nombre}: el encabezado se marca \`aria-hidden\``).toContain(
-        'aria-hidden="true"',
+      expect(fila, `${def.nombre}: la fila se abre en grilla arriba de \`sm\``).toContain("sm:grid");
+      expect(fila, `${def.nombre}: la fila usa la escala compartida`).toContain(def.constante);
+      expect(encabezado, `${def.nombre}: el encabezado no se oculta a lectores`).not.toContain(
+        "aria-hidden",
       );
     }
   });
@@ -778,6 +790,22 @@ describe("inventario: las dos listas se leen del archivo real", () => {
       );
     }
   });
+
+  it("cada rótulo del encabezado impide que el texto se parta en varias líneas", () => {
+    for (const region of REGIONES) {
+      const clases = [...region.encabezado.matchAll(/<span\b[^>]*className="([^"]*)"[^>]*>/g)].map(
+        (match) => match[1],
+      );
+      expect(clases, `${region.def.nombre}: rótulos del encabezado`).toHaveLength(
+        region.def.palabras.length,
+      );
+      for (const clase of clases) {
+        expect(clase.split(/\s+/), `${region.def.nombre}: «${clase}»`).toContain(
+          "whitespace-nowrap",
+        );
+      }
+    }
+  });
 });
 
 /* ==========================================================================
@@ -785,9 +813,8 @@ describe("inventario: las dos listas se leen del archivo real", () => {
    ========================================================================== */
 
 describe("inventario: la lista ya no es una tabla con carril", () => {
-  it("ninguna de las dos listas abre un carril ni es una `<table>`", () => {
+  it("ninguna de las dos listas es una `<table>` ni pone un piso en la fila", () => {
     for (const region of REGIONES) {
-      expect(region.bloque, `${region.def.nombre}: carril horizontal`).not.toMatch(/overflow-x/);
       expect(region.bloque, `${region.def.nombre}: tabla`).not.toMatch(/<table\b/);
       expect(region.fila, `${region.def.nombre}: piso en la fila`).not.toMatch(/min-w-\[\d+px\]/);
     }
@@ -800,11 +827,12 @@ describe("inventario: la lista ya no es una tabla con carril", () => {
     expect(inventedMinWidths(CLIENT), "pisos inventados en el módulo").toEqual([]);
   });
 
-  it("el contenedor de la lista recorta en vez de abrir un carril de scroll", () => {
-    // `overflow-hidden` es lo que hoy es el carril: sin él, un `min-w` o un
-    // `grid-cols-[…]` que no entre empujaría la página de costado (R23).
+  it("el contenedor de la lista permite desplazarse en horizontal sin recortar ni solapar", () => {
+    // Si las nueve columnas no entran en un ancho angosto, la lista se desplaza
+    // dentro de su contenedor; nunca recorta ni deja que una pista pise a otra.
     for (const region of REGIONES) {
-      expect(region.bloque, `${region.def.nombre}: el contenedor`).toContain("overflow-hidden");
+      expect(region.bloque, `${region.def.nombre}: el contenedor`).toContain("overflow-x-auto");
+      expect(region.bloque, `${region.def.nombre}: el contenedor`).not.toContain("overflow-hidden");
       expect(region.bloque, `${region.def.nombre}: el contenedor`).toContain("rounded-lg");
     }
   });
@@ -953,11 +981,21 @@ describe("inventario: arriba de `sm` la grilla no se movió", () => {
     }
   });
 
-  it("la escala de columnas es la misma en el encabezado y en la fila", () => {
+  it("la escala de columnas se declara una vez y la comparten encabezado y fila", () => {
     for (const region of REGIONES) {
       const { def: lista } = region;
-      expect((region.encabezado.match(literal(lista.escala)) ?? []).length, `${lista.nombre}: encabezado`).toBe(1);
-      expect((region.fila.match(literal(lista.escala)) ?? []).length, `${lista.nombre}: fila`).toBe(1);
+      expect(
+        (CLIENT.match(literal(lista.escala)) ?? []).length,
+        `${lista.nombre}: declaraciones de la escala`,
+      ).toBe(1);
+      expect(region.encabezado, `${lista.nombre}: encabezado usa la escala`).toContain(lista.constante);
+      expect(region.fila, `${lista.nombre}: fila usa la escala`).toContain(lista.constante);
+    }
+  });
+
+  it("cada pista tiene un piso que respeta el rótulo, nunca `minmax(0, …)`", () => {
+    for (const region of REGIONES) {
+      expect(region.def.escala, `${region.def.nombre}: pistas sin piso`).not.toContain("minmax(0,");
     }
   });
 
@@ -1300,5 +1338,28 @@ describe("la etiqueta que se apaga en el fondo se acusa", () => {
     expect(tokenQueEsconde("hidden md:flex", 800)).toBe("");
     // Y una variante que NO es de ancho no decide nada a ese ancho.
     expect(tokenQueEsconde("dark:hidden", 390)).toBe("");
+  });
+});
+
+/* ==========================================================================
+   S2 + S3: ancho de página y vocabulario canónico
+   ========================================================================== */
+
+describe("inventario: ancho wide y vocabulario de sección (S2/S3)", () => {
+  it("la página usa el ancho `wide` como Facturación, Servicios y Alertas", () => {
+    expect(PAGE).toMatch(/<PageContainer\s+size="wide">/);
+  });
+
+  it("el título de Productos usa `sectionTitleClass` de ui-styles", () => {
+    expect(CLIENT).toMatch(
+      /import\s*\{[\s\S]*?\bsectionTitleClass\b[\s\S]*?\}\s*from\s*"@\/src\/shared\/lib\/ui-styles"/,
+    );
+    expect(CLIENT).toMatch(/<h2\s+className=\{sectionTitleClass\}>Productos \(/);
+  });
+
+  it("el encabezado de cada lista se lee con lector de pantalla (sin aria-hidden)", () => {
+    for (const region of REGIONES) {
+      expect(region.encabezado, `${region.def.nombre}: encabezado`).not.toContain("aria-hidden");
+    }
   });
 });
