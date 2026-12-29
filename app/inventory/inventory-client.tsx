@@ -47,6 +47,7 @@ import {
   inputClass,
   labelClass,
   sectionClass,
+  sectionTitleClass,
 } from "@/src/shared/lib/ui-styles";
 
 function emptyProductForm() {
@@ -153,6 +154,18 @@ interface InventoryClientProps {
 /** Rows per catalog page; the server applies the same default. */
 export const INVENTORY_PAGE_SIZE = 15;
 const SEARCH_DEBOUNCE_MS = 300;
+
+/**
+ * La escala de columnas de cada lista, declarada UNA vez y compartida por el
+ * encabezado y las filas. Cada pista tiene un piso en `rem` que respeta el
+ * rótulo de su cabecera (`whitespace-nowrap`); las fracciones siguen repartiendo
+ * el ancho sobrante. Si el ancho no alcanza, el contenedor hace scroll
+ * horizontal en vez de recortar o dejar que una cabecera pise a la vecina.
+ */
+const PRODUCT_GRID_COLUMNS =
+  "grid-cols-[minmax(2.5rem,0.85fr)_minmax(4.5rem,1.3fr)_minmax(3.25rem,0.35fr)_minmax(3.75rem,0.4fr)_minmax(3.5rem,1fr)_minmax(3.5rem,1fr)_minmax(4.75rem,1.05fr)_minmax(3.75rem,0.85fr)_minmax(5.5rem,1.2fr)]";
+const KARDEX_GRID_COLUMNS =
+  "grid-cols-[minmax(8.5rem,1.3fr)_minmax(3.5rem,0.6fr)_minmax(4.5rem,0.5fr)_minmax(4rem,1.5fr)_minmax(3.75rem,0.9fr)]";
 
 /** Runs `effect` after `value` stays unchanged for the debounce window. */
 function useDebouncedEffect(value: string, effect: (value: string) => void, skip: boolean): void {
@@ -438,7 +451,7 @@ export function InventoryClient(props: InventoryClientProps) {
       ) : null}
 
       <section className={sectionClass}>
-        <h2 className="text-lg font-semibold">Productos ({catalog.total})</h2>
+        <h2 className={sectionTitleClass}>Productos ({catalog.total})</h2>
         {catalog.total === 0 ? (
           // VACÍO: el estado base de la tabla cuando la búsqueda no devuelve
           // nada. Describe lo esperado, no bloquea nada y nunca anunció nada
@@ -461,8 +474,9 @@ export function InventoryClient(props: InventoryClientProps) {
           // —la palabra del encabezado, la misma, y por eso las dos superficies
           // no pueden divergir—; arriba de `sm` cada hoja se ancla a su columna
           // con `sm:col-start-N` y la grilla conserva las NUEVE columnas de hoy,
-          // en su orden. La escala se declara una vez por superficie, así que no
-          // hay piso de ancho inventado ni carril que arrastrar.
+          // en su orden. La escala se declara una vez por superficie y la
+          // comparten encabezado y filas; si no entra en un ancho angosto, el
+          // contenedor hace scroll horizontal en vez de recortar o solapar.
           //
           // PRIORIDAD DE LA TARJETA —lo que hay que ver para decidir sobre un
           // producto en el mostrador, en el orden en que se lee:
@@ -480,28 +494,33 @@ export function InventoryClient(props: InventoryClientProps) {
           //    envueltos, y sin gesto horizontal para llegar.
           // La DESCRIPCIÓN no entra: es un campo de formulario, no una columna
           // de esta lista, y vive en el diálogo de alta y de edición.
-          <div className="mt-3 overflow-hidden rounded-lg border border-color-2 dark:border-border-color">
+          <div className="mt-3 overflow-x-auto rounded-lg border border-color-2 dark:border-border-color">
             {/* El encabezado nombra las nueve columnas y sólo existe arriba de
                 `sm`: abajo la fila dice cada rótulo con su propio valor. */}
             <div
-              aria-hidden="true"
-              className="hidden grid-cols-[minmax(0,0.85fr)_minmax(0,1.3fr)_minmax(0,0.35fr)_minmax(0,0.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.05fr)_minmax(0,0.85fr)_minmax(5.75rem,1.2fr)] gap-2 border-b border-color-2 bg-surface px-3 py-2 text-xs font-semibold uppercase tracking-wide text-text-secondary sm:grid dark:border-border-color"
+              className={cn(
+                "hidden gap-2 border-b border-color-2 bg-surface px-3 py-2 text-xs font-semibold uppercase tracking-wide text-text-secondary sm:grid dark:border-border-color",
+                PRODUCT_GRID_COLUMNS,
+              )}
             >
-              <span>SKU</span>
-              <span>Nombre</span>
-              <span>Stock</span>
-              <span>Mínimo</span>
-              <span>Costo</span>
-              <span>Venta</span>
-              <span>Comisión</span>
-              <span>Estado</span>
-              <span className="text-center">Acciones</span>
+              <span className="whitespace-nowrap">SKU</span>
+              <span className="whitespace-nowrap">Nombre</span>
+              <span className="whitespace-nowrap">Stock</span>
+              <span className="whitespace-nowrap">Mínimo</span>
+              <span className="whitespace-nowrap">Costo</span>
+              <span className="whitespace-nowrap">Venta</span>
+              <span className="whitespace-nowrap">Comisión</span>
+              <span className="whitespace-nowrap">Estado</span>
+              <span className="whitespace-nowrap text-center">Acciones</span>
             </div>
             <ul className="flex flex-col divide-y divide-color-2 dark:divide-border-color">
                {products.map((row) => (
                 <li
                   key={row.id}
-                  className="flex flex-col gap-1 px-3 py-2.5 sm:grid sm:grid-cols-[minmax(0,0.85fr)_minmax(0,1.3fr)_minmax(0,0.35fr)_minmax(0,0.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.05fr)_minmax(0,0.85fr)_minmax(5.75rem,1.2fr)] sm:items-center sm:gap-2"
+                  className={cn(
+                    "flex flex-col gap-1 px-3 py-2.5 sm:grid sm:items-center sm:gap-2",
+                    PRODUCT_GRID_COLUMNS,
+                  )}
                 >
                   {/* Las cinco líneas de la tarjeta móvil. Abajo de `sm` cada
                       hoja es un renglón con su rótulo —la palabra del
@@ -869,22 +888,27 @@ export function InventoryClient(props: InventoryClientProps) {
             // 3. QUIÉN LO HIZO (Quién): la mano detrás del número.
             // 4. POR QUÉ (Motivo): el texto libre, último porque es el más largo
             //    y el menos consultado de un vistazo.
-            <div className="mt-3 overflow-hidden rounded-lg border border-color-2 dark:border-border-color">
+            <div className="mt-3 overflow-x-auto rounded-lg border border-color-2 dark:border-border-color">
               <div
-                aria-hidden="true"
-                className="hidden grid-cols-[minmax(8.5rem,1.3fr)_minmax(0,0.6fr)_minmax(0,0.5fr)_minmax(0,1.5fr)_minmax(0,0.9fr)] gap-2 border-b border-color-2 bg-surface px-3 py-2 text-xs font-semibold uppercase tracking-wide text-text-secondary sm:grid dark:border-border-color"
+                className={cn(
+                  "hidden gap-2 border-b border-color-2 bg-surface px-3 py-2 text-xs font-semibold uppercase tracking-wide text-text-secondary sm:grid dark:border-border-color",
+                  KARDEX_GRID_COLUMNS,
+                )}
               >
-                <span>Fecha</span>
-                <span>Tipo</span>
-                <span>Cantidad</span>
-                <span>Motivo</span>
-                <span>Quién</span>
+                <span className="whitespace-nowrap">Fecha</span>
+                <span className="whitespace-nowrap">Tipo</span>
+                <span className="whitespace-nowrap">Cantidad</span>
+                <span className="whitespace-nowrap">Motivo</span>
+                <span className="whitespace-nowrap">Quién</span>
               </div>
               <ul className="flex flex-col divide-y divide-color-2 dark:divide-border-color">
                 {kardex.rows.map((row) => (
                   <li
                     key={row.id}
-                    className="flex flex-col gap-1 px-3 py-2.5 sm:grid sm:grid-cols-[minmax(8.5rem,1.3fr)_minmax(0,0.6fr)_minmax(0,0.5fr)_minmax(0,1.5fr)_minmax(0,0.9fr)] sm:items-center sm:gap-2"
+                    className={cn(
+                      "flex flex-col gap-1 px-3 py-2.5 sm:grid sm:items-center sm:gap-2",
+                      KARDEX_GRID_COLUMNS,
+                    )}
                   >
                     {/* Las cuatro líneas de la tarjeta móvil, en el orden de la
                         prioridad y no en el de las columnas. */}
