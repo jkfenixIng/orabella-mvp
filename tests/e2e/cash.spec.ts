@@ -24,6 +24,21 @@ function avisos(page: Page) {
   return page.getByRole("region", { name: /notifications/i });
 }
 
+/**
+ * La vista del día, una vez abierta, se queda montada y su botón pasa de
+ * "Mostrar vista del día" a "Actualizar" (app/cash/cash-client.tsx). Abre la
+ * vista si aún no está y, si ya está, la refresca: pulsar el botón inicial
+ * cuando ya no existe nunca resolvería.
+ */
+async function abrirORefrescarVistaDelDia(page: Page) {
+  const mostrar = page.getByRole("button", { name: "Mostrar vista del día" });
+  if (await mostrar.isVisible().catch(() => false)) {
+    await mostrar.click();
+    return;
+  }
+  await page.getByRole("button", { name: "Actualizar", exact: true }).click();
+}
+
 test.skip(process.env.E2E_BACKEND !== "test", "requiere backend de pruebas");
 
 test.use({ storageState: "./tests/e2e/.auth/user.json" });
@@ -68,7 +83,7 @@ test("caja abre y cierra un turno @changed", async ({ page }) => {
   await expect(page.getByText("No hay un turno abierto.")).toBeVisible({ timeout: 10_000 });
 
   // Vista del día: el turno de hoy aparece.
-  await page.getByRole("button", { name: "Mostrar vista del día" }).click();
+  await abrirORefrescarVistaDelDia(page);
   await expect(page.getByText("Sin turnos este día.")).toBeHidden({ timeout: 30_000 });
 
   // Apertura con conteo conocido: 2 billetes de $100.000 (base $200.000).
@@ -96,7 +111,7 @@ test("caja abre y cierra un turno @changed", async ({ page }) => {
   });
   await expect(page.getByText("No hay un turno abierto.")).toBeVisible();
 
-  // Vista del día: el turno de hoy aparece.
-  await page.getByRole("button", { name: "Mostrar vista del día" }).click();
+  // Vista del día: el turno de hoy aparece (aquí ya está montada: se refresca).
+  await abrirORefrescarVistaDelDia(page);
   await expect(page.getByText("Sin turnos este día.")).toBeHidden({ timeout: 30_000 });
 });
