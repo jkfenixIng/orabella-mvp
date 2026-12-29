@@ -2512,20 +2512,26 @@ export function PayrollClient(props: PayrollClientProps) {
   // Debounced so typing does not fire one request per key; filters and page
   // changes reuse the same path. The SSR page already delivered the unfiltered
   // first page; only re-read on mount when the derived query differs from it.
+  // S7: el ref se consume DENTRO del temporizador, no en el cuerpo del efecto.
+  // StrictMode invoca el efecto de montaje dos veces con el mismo ref; si la
+  // primera invocación lo marcara consumido al salir, la segunda programaría
+  // `loadPeriodTable(0)`, descartando la página SSR y pidiéndola de nuevo. La
+  // vista inicial (página 0, filtros por defecto, versión 0) sale sin tocarlo
+  // las dos veces; una recarga real —filtros, página o refresco— sí lo consume.
   useEffect(() => {
-    if (
+    const isInitialView =
       initialTablePageRef.current &&
+      periodTableVersion === 0 &&
       periodPage === 0 &&
       statusFilter === "todos" &&
       periodCadenceParam === "todas" &&
       periodMonth === "" &&
-      periodQuery === ""
-    ) {
+      periodQuery === "";
+    if (isInitialView) return;
+    const timer = setTimeout(() => {
       initialTablePageRef.current = false;
-      return;
-    }
-    initialTablePageRef.current = false;
-    const timer = setTimeout(() => void loadPeriodTable(periodPage), periodQuery === "" ? 0 : 250);
+      void loadPeriodTable(periodPage);
+    }, periodQuery === "" ? 0 : 250);
     return () => clearTimeout(timer);
   }, [periodPage, statusFilter, periodCadenceParam, periodMonth, periodQuery, periodTableVersion]);
 
